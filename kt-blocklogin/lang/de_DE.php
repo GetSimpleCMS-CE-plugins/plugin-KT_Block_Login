@@ -7,7 +7,7 @@ $i18n = [
 	'LANG_Settings' => 'IP-Sperre',
 	'Login_locked' => 'Anmeldung gesperrt',
 	'Login_locked_message' => 'Zu viele fehlgeschlagene Anmeldeversuche. Bitte versuchen Sie es in %d Stunde(n) erneut.',
-	'Login_failed_left' => 'Benutzername oder Passwort falsch.<br> Verbleibende Versuche: %d',
+	'Login_failed_left' => 'Benutzername oder Passwort falsch. Verbleibende Versuche: %d',
 	'Login_failed_locked' => 'Benutzername oder Passwort falsch. Der Login ist jetzt für %d Stunde(n) gesperrt.',
 	'Col_ip' => 'IP-Adresse',
 	'Col_attempts' => 'Versuche',
@@ -29,5 +29,9 @@ $i18n = [
 	'No' => 'NEIN',
 	'Test_ok' => 'ok',
 	'Test_failed' => 'FEHLGESCHLAGEN',
+	'Btn_reset' => 'Zurücksetzen',
+	'Btn_reset_all' => 'Alle zurücksetzen',
+	'Reset_done' => 'Zurückgesetzt.',
+	'Reset_failed' => 'Zurücksetzen fehlgeschlagen. Laden Sie die Seite neu und versuchen Sie es erneut.',
 
 ];

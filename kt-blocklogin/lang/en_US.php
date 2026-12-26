@@ -5,10 +5,9 @@ $i18n = [
 	'LANG_Title' => 'KT Block Login',
 	'LANG_Description' => 'Block an IP address for %1$d hour(s) after %2$d failed login attempts.',
 	'LANG_Settings' => 'IP Blocker',
-	
 	'Login_locked' => 'Login blocked',
 	'Login_locked_message' => 'Too many failed login attempts. Please try again in %d hour(s).',
-	'Login_failed_left' => 'Wrong username or password.<br> Attempts remaining: %d',
+	'Login_failed_left' => 'Wrong username or password. Attempts remaining: %d',
 	'Login_failed_locked' => 'Wrong username or password. Login is now blocked for %d hour(s).',
 	'Col_ip' => 'IP address',
 	'Col_attempts' => 'Attempts',
@@ -30,5 +29,9 @@ $i18n = [
 	'No' => 'NO',
 	'Test_ok' => 'ok',
 	'Test_failed' => 'FAILED',
+	'Btn_reset' => 'Reset',
+	'Btn_reset_all' => 'Reset all',
+	'Reset_done' => 'Reset done.',
+	'Reset_failed' => 'Reset failed. Reload the page and try again.',
 
 ];

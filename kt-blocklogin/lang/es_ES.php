@@ -7,7 +7,7 @@ $i18n = [
 	'LANG_Settings' => 'Bloqueo de IP',
 	'Login_locked' => 'Acceso bloqueado',
 	'Login_locked_message' => 'Demasiados intentos de acceso fallidos. Inténtelo de nuevo dentro de %d hora(s).',
-	'Login_failed_left' => 'Usuario o contraseña incorrectos.<br> Intentos restantes: %d',
+	'Login_failed_left' => 'Usuario o contraseña incorrectos. Intentos restantes: %d',
 	'Login_failed_locked' => 'Usuario o contraseña incorrectos. El acceso queda bloqueado durante %d hora(s).',
 	'Col_ip' => 'Dirección IP',
 	'Col_attempts' => 'Intentos',
@@ -29,5 +29,9 @@ $i18n = [
 	'No' => 'NO',
 	'Test_ok' => 'correcta',
 	'Test_failed' => 'FALLIDA',
+	'Btn_reset' => 'Restablecer',
+	'Btn_reset_all' => 'Restablecer todo',
+	'Reset_done' => 'Restablecido.',
+	'Reset_failed' => 'No se pudo restablecer. Recargue la página e inténtelo de nuevo.',
 
 ];

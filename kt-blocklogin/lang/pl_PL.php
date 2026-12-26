@@ -7,7 +7,7 @@ $i18n = [
 	'LANG_Settings' => 'Blokada IP',
 	'Login_locked' => 'Logowanie zablokowane',
 	'Login_locked_message' => 'Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za %d godz.',
-	'Login_failed_left' => 'Błędna nazwa użytkownika lub hasło.<br> Pozostałe próby: %d',
+	'Login_failed_left' => 'Błędna nazwa użytkownika lub hasło. Pozostałe próby: %d',
 	'Login_failed_locked' => 'Błędna nazwa użytkownika lub hasło. Logowanie zostało zablokowane na %d godz.',
 	'Col_ip' => 'Adres IP',
 	'Col_attempts' => 'Próby',
@@ -29,5 +29,9 @@ $i18n = [
 	'No' => 'NIE',
 	'Test_ok' => 'ok',
 	'Test_failed' => 'BŁĄD',
+	'Btn_reset' => 'Resetuj',
+	'Btn_reset_all' => 'Resetuj wszystko',
+	'Reset_done' => 'Zresetowano.',
+	'Reset_failed' => 'Resetowanie nie powiodło się. Odśwież stronę i spróbuj ponownie.',
 
 ];

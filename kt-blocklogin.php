@@ -13,7 +13,7 @@ define('KTBANTIME', 3600); // seconds
 register_plugin(
 	$ktpluginid,
 	i18n_r($ktpluginid.'/LANG_Title'),
-	'2.4',
+	'2.5',
 	'MWK, risingisland, bhamann',
 	'https://github.com/GetSimpleCMS-CE-plugins/plugin-KT_Block_Login',
 	sprintf(i18n_r($ktpluginid.'/LANG_Description'), ceil(KTBANTIME / 3600), KTMAXTRIES),
@@ -60,6 +60,8 @@ function kt_before_login() {
 		$data[$ip] = array('count' => $count + 1, 'last' => time());
 		return false;
 	});
+	// Backup reset.
+	if (!$blocked) register_shutdown_function('kt_check_success');
 	if ($blocked) {
 		header('HTTP/1.1 429 Too Many Requests');
 		header('Content-Type: text/html; charset=utf-8');
@@ -88,16 +90,45 @@ function kt_after_login() {
 	kt_update(function (&$data) use ($ip) { unset($data[$ip]); });
 }
 
+// $authenticated is set by the core only when the password was correct.
+function kt_check_success() {
+	if (isset($GLOBALS['authenticated']) && $GLOBALS['authenticated'] === true) kt_after_login();
+}
+
+// Handle the reset buttons on the admin page.
+function kt_handle_reset() {
+	if (!isset($_POST['kt_reset']) && !isset($_POST['kt_reset_all'])) return;
+	$nonce = isset($_POST['nonce']) ? $_POST['nonce'] : '';
+	$done = false;
+	if (check_nonce($nonce, 'kt_reset', 'kt-blocklogin')) {
+		$all = isset($_POST['kt_reset_all']);
+		$ip = isset($_POST['kt_reset']) ? (string)$_POST['kt_reset'] : '';
+		$done = kt_update(function (&$data) use ($all, $ip) {
+			if ($all) $data = array();
+			else unset($data[$ip]);
+			return true;
+		});
+	}
+	echo '<p role="status"><strong>'.kt_text($done ? 'Reset_done' : 'Reset_failed').'</strong></p>';
+}
+
 function kt_blocklogin_display() {
+	echo '<h3>'.kt_text('LANG_Settings').'</h3>';
+	kt_handle_reset();
 	$rows = kt_update(function (&$data) { return $data; });
-	echo '<h3>'.kt_text('LANG_Settings').'</h3><table><tr><th>'.kt_text('Col_ip').'</th><th>'.kt_text('Col_attempts')
-		.'</th><th>'.kt_text('Col_state').'</th><th>'.kt_text('Col_last').'</th></tr>';
-	if (!$rows) echo '<tr><td colspan="4">'.kt_text('Nothing_found').'</td></tr>';
+	echo '<form method="post" action="load.php?id=kt-blocklogin">'
+		.'<input type="hidden" name="nonce" value="'.get_nonce('kt_reset', 'kt-blocklogin').'">'
+		.'<table><tr><th>'.kt_text('Col_ip').'</th><th>'.kt_text('Col_attempts')
+		.'</th><th>'.kt_text('Col_state').'</th><th>'.kt_text('Col_last').'</th><th></th></tr>';
+	if (!$rows) echo '<tr><td colspan="5">'.kt_text('Nothing_found').'</td></tr>';
 	foreach ((array)$rows as $ip => $e) {
 		echo '<tr><td>'.htmlspecialchars($ip).'</td><td>'.(int)$e['count'].'</td><td>'
-			.kt_text($e['count'] >= KTMAXTRIES ? 'State_blocked' : 'State_not_blocked').'</td><td>'.date(kt_text('Date_format'), $e['last']).'</td></tr>';
+			.kt_text($e['count'] >= KTMAXTRIES ? 'State_blocked' : 'State_not_blocked').'</td><td>'.date(kt_text('Date_format'), $e['last']).'</td>'
+			.'<td><button type="submit" name="kt_reset" value="'.htmlspecialchars($ip).'">'.kt_text('Btn_reset').'</button></td></tr>';
 	}
 	echo '</table>';
+	if ($rows) echo '<p><button type="submit" name="kt_reset_all" value="1">'.kt_text('Btn_reset_all').'</button></p>';
+	echo '</form>';
 	// diagnostics
 	clearstatcache();
 	$yes = kt_text('Yes');
@@ -111,7 +142,7 @@ function kt_blocklogin_display() {
 		'Diag_rw_test' => kt_text($rows === null ? 'Test_failed' : 'Test_ok'),
 		'Diag_your_ip' => $_SERVER['REMOTE_ADDR'],
 	);
-	echo '<h4 style="font-weight:600">'.kt_text('Diagnostics').'</h4><ul>';
+	echo '<h4>'.kt_text('Diagnostics').'</h4><ul>';
 	foreach ($info as $k => $v) echo '<li>'.kt_text($k).': '.htmlspecialchars($v).'</li>';
 	echo '</ul>';
 }
