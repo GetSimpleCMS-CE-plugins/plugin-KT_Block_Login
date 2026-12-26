@@ -1,46 +1,117 @@
 <?php
-	if(!defined('IN_GS'))
-		die('you cannot load this page directly.');
+if(!defined('IN_GS')){ die('you cannot load this page directly.'); }
 
-	define('KTFAILEDPATH', GSDATAOTHERPATH.'logs/ktfailedlogins.log'); // path to the failed log
-	define('KTFAILEDPATHBU', GSDATAOTHERPATH.'logs/ktfailedloginsbu.log'); //path to the backup failed log
-	define('KTLOCKFILE', GSDATAOTHERPATH.'logs/ktlockfile'); //path to lockfile
+$ktpluginid = basename(__FILE__, ".php");
 
-	define('KTMAXSLEEP', 1); // max sleep time before rejecting the client request
-	define('KTSLEEPINTERVAL', 9000); // max average time to process log record
-	define('KTMAXFILESIZE',10240); // keep around 100 entries before log rotation
-	define('KTBANTIME',3600); // time in seconds to block ip
+# add in this plugin's language file
+i18n_merge($ktpluginid) || i18n_merge($ktpluginid, 'en_US');
 
-	@date_default_timezone_set(date_default_timezone_get());
+define('KTBLOCKFILE', GSDATAOTHERPATH.'logs/ktblocklogin.data.php'); // attempts per IP
+define('KTMAXTRIES', 3);
+define('KTBANTIME', 3600); // seconds
 
-	$ktpluginid = basename(__FILE__, ".php");
+register_plugin(
+	$ktpluginid,
+	i18n_r($ktpluginid.'/LANG_Title'),
+	'2.4',
+	'MWK, risingisland, bhamann',
+	'https://github.com/GetSimpleCMS-CE-plugins/plugin-KT_Block_Login',
+	sprintf(i18n_r($ktpluginid.'/LANG_Description'), ceil(KTBANTIME / 3600), KTMAXTRIES),
+	'support',
+	'kt_blocklogin_display'
+);
 
-	register_plugin(
-			$ktpluginid,
-			'KT Block Login',
-			'2.1',
-			'MWK, islander',
-			'https://github.com/GetSimpleCMS-CE-plugins/plugin-KT_Block_Login',
-			'Block an IP address after 3 failed login attempts from login for 1 hour.',
-			'support',
-			'kt_blocklogin_display'
+add_action('successful-login-start', 'kt_before_login'); // runs before the core checks the password
+add_action('successful-login-end', 'kt_after_login');    // runs only after a successful login
+add_action('index-login', 'kt_login_message');          // message above the login form
+add_action('support-sidebar', 'createSideMenu', array($ktpluginid, i18n_r($ktpluginid.'/LANG_Settings')));
+
+// Text from this plugin's language file.
+function kt_text($key) {
+	return i18n_r('kt-blocklogin/'.$key);
+}
+
+// Read, change and write the data file under an exclusive lock.
+function kt_update($callback) {
+	$fh = @fopen(KTBLOCKFILE, 'c+');
+	if (!$fh) return null; // not writable: do not lock out the admin
+	flock($fh, LOCK_EX);
+	$parts = explode("\n", stream_get_contents($fh), 2);
+	$data = isset($parts[1]) ? json_decode($parts[1], true) : array();
+	if (!is_array($data)) $data = array();
+	foreach ($data as $ip => $e) { // drop expired entries
+		if (time() - $e['last'] >= KTBANTIME) unset($data[$ip]);
+	}
+	$result = $callback($data);
+	rewind($fh);
+	ftruncate($fh, 0);
+	fwrite($fh, "<?php die(); ?>\n".json_encode($data));
+	flock($fh, LOCK_UN);
+	fclose($fh);
+	return $result;
+}
+
+// The plugin never checks the password itself, that is the job of the core.
+function kt_before_login() {
+	$ip = $_SERVER['REMOTE_ADDR'];
+	$blocked = kt_update(function (&$data) use ($ip) {
+		$count = isset($data[$ip]) ? $data[$ip]['count'] : 0;
+		if ($count >= KTMAXTRIES) return true;
+		$data[$ip] = array('count' => $count + 1, 'last' => time());
+		return false;
+	});
+	if ($blocked) {
+		header('HTTP/1.1 429 Too Many Requests');
+		header('Content-Type: text/html; charset=utf-8');
+		die('<!DOCTYPE html><meta name="viewport" content="width=device-width, initial-scale=1">'
+			.'<div style="max-width:30em;margin:4em auto;padding:1.5em;border:2px solid #c00;font-family:sans-serif">'
+			.'<h2>'.kt_text('Login_locked').'</h2><p>'
+			.sprintf(kt_text('Login_locked_message'), ceil(KTBANTIME / 3600)).'</p></div>');
+	}
+}
+
+// Only reached after a submitted form if the login did not succeed.
+function kt_login_message() {
+	if (!isset($_POST['submitted']) || empty($_POST['userid']) || empty($_POST['pwd'])) return;
+	$ip = $_SERVER['REMOTE_ADDR'];
+	$count = kt_update(function (&$data) use ($ip) { return isset($data[$ip]) ? $data[$ip]['count'] : 0; });
+	if ($count === null) return;
+	$left = max(0, KTMAXTRIES - $count);
+	$text = $left > 0
+		? sprintf(kt_text('Login_failed_left'), $left)
+		: sprintf(kt_text('Login_failed_locked'), ceil(KTBANTIME / 3600));
+	echo '<p role="alert" style="padding:10px;border:2px solid #c00;background:#fee;color:#900">'.$text.'</p>';
+}
+
+function kt_after_login() {
+	$ip = $_SERVER['REMOTE_ADDR'];
+	kt_update(function (&$data) use ($ip) { unset($data[$ip]); });
+}
+
+function kt_blocklogin_display() {
+	$rows = kt_update(function (&$data) { return $data; });
+	echo '<h3>'.kt_text('LANG_Settings').'</h3><table><tr><th>'.kt_text('Col_ip').'</th><th>'.kt_text('Col_attempts')
+		.'</th><th>'.kt_text('Col_state').'</th><th>'.kt_text('Col_last').'</th></tr>';
+	if (!$rows) echo '<tr><td colspan="4">'.kt_text('Nothing_found').'</td></tr>';
+	foreach ((array)$rows as $ip => $e) {
+		echo '<tr><td>'.htmlspecialchars($ip).'</td><td>'.(int)$e['count'].'</td><td>'
+			.kt_text($e['count'] >= KTMAXTRIES ? 'State_blocked' : 'State_not_blocked').'</td><td>'.date(kt_text('Date_format'), $e['last']).'</td></tr>';
+	}
+	echo '</table>';
+	// diagnostics
+	clearstatcache();
+	$yes = kt_text('Yes');
+	$no = kt_text('No');
+	$info = array(
+		'Diag_file' => KTBLOCKFILE,
+		'Diag_file_exists' => file_exists(KTBLOCKFILE) ? $yes : $no,
+		'Diag_file_writable' => is_writable(KTBLOCKFILE) ? $yes : $no,
+		'Diag_folder_exists' => is_dir(dirname(KTBLOCKFILE)) ? $yes : $no,
+		'Diag_folder_writable' => is_writable(dirname(KTBLOCKFILE)) ? $yes : $no,
+		'Diag_rw_test' => kt_text($rows === null ? 'Test_failed' : 'Test_ok'),
+		'Diag_your_ip' => $_SERVER['REMOTE_ADDR'],
 	);
-
-	function ktblockip() {
-		$ktip = getenv('REMOTE_ADDR');
-		$ktiptime = time();
-		include_once (GSPLUGINPATH . 'kt-blocklogin/xmlLogClass.php');
-		$handle = xmlLogClass::kt_create_class($ktip , $ktiptime);
-		if(! $handle || $handle->kt_check_deny())
-			redirect($_SERVER['REQUEST_URI']);
-		
-	}
-
-	function kt_blocklogin_display(){
-		include(GSPLUGINPATH . 'kt-blocklogin/kt-init-display.php');
-	}
-
-	add_action('successful-login-start', 'ktblockip');
-	add_action('support-sidebar','createSideMenu',array($ktpluginid,'IP Blocker'));
-
-?>
+	echo '<h4 style="font-weight:600">'.kt_text('Diagnostics').'</h4><ul>';
+	foreach ($info as $k => $v) echo '<li>'.kt_text($k).': '.htmlspecialchars($v).'</li>';
+	echo '</ul>';
+}
